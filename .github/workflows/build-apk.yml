@@ -1,4 +1,4 @@
-name: Build RoomFit 5.4 APK
+name: Build RoomFit 5.5 APK
 on:
   workflow_dispatch:
   push:
@@ -8,6 +8,7 @@ on:
       - 'scripts/patch_roomfit51.py'
       - 'scripts/patch_roomfit53.py'
       - 'scripts/patch_roomfit54.py'
+      - 'scripts/patch_roomfit55.py'
       - 'scripts/stable_ar52.html'
 permissions:
   contents: read
@@ -67,6 +68,7 @@ jobs:
         run: |
           python3 scripts/patch_roomfit53.py RoomFit-5.0-AR-Studio
           python3 scripts/patch_roomfit54.py RoomFit-5.0-AR-Studio
+          python3 scripts/patch_roomfit55.py RoomFit-5.0-AR-Studio
           python3 - <<'PY'
           import re
           from pathlib import Path
@@ -85,9 +87,9 @@ jobs:
       - name: Prepare APK
         run: |
           mkdir -p output
-          cp RoomFit-5.0-AR-Studio/app/build/outputs/apk/debug/app-debug.apk output/RoomFit-5.4.apk
+          cp RoomFit-5.0-AR-Studio/app/build/outputs/apk/debug/app-debug.apk output/RoomFit-5.5.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: RoomFit-5.4-APK
-          path: output/RoomFit-5.4.apk
+          name: RoomFit-5.5-APK
+          path: output/RoomFit-5.5.apk
           if-no-files-found: error
