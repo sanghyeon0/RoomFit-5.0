@@ -1,4 +1,4 @@
-name: Build RoomFit 5.2 APK
+name: Build RoomFit 5.3 APK
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,8 @@ on:
       - 'RoomFit-5.0-AR-Studio-Android-Source*.zip'
       - '.github/workflows/build-apk.yml'
       - 'scripts/patch_roomfit51.py'
+      - 'scripts/patch_roomfit53.py'
+      - 'scripts/stable_ar52.html'
 permissions:
   contents: read
 jobs:
@@ -60,15 +62,30 @@ jobs:
           Path('/tmp/roomfit-ar.mjs').write_text(re.search(r'<script type="module">([\s\S]*?)</script>',s).group(1))
           PY
           node --check /tmp/roomfit-ar.mjs
+      - name: Apply RoomFit 5.3 design
+        run: |
+          python3 scripts/patch_roomfit53.py RoomFit-5.0-AR-Studio
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          root=Path('RoomFit-5.0-AR-Studio/app/src/main/assets/web')
+          for src,dst in [('index.html','/tmp/roomfit-ui.js'),('ar/index.html','/tmp/roomfit-ar.mjs')]:
+              s=(root/src).read_text()
+              code=re.findall(r'<script(?: type="module")?>([\s\S]*?)</script>',s)
+              assert code,src
+              Path(dst).write_text('\n'.join(code))
+          PY
+          node --check /tmp/roomfit-ui.js
+          node --check /tmp/roomfit-ar.mjs
       - name: Build debug APK
         working-directory: RoomFit-5.0-AR-Studio
         run: bash ./gradlew --no-daemon :app:assembleDebug
       - name: Prepare APK
         run: |
           mkdir -p output
-          cp RoomFit-5.0-AR-Studio/app/build/outputs/apk/debug/app-debug.apk output/RoomFit-5.2.apk
+          cp RoomFit-5.0-AR-Studio/app/build/outputs/apk/debug/app-debug.apk output/RoomFit-5.3.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: RoomFit-5.2-APK
-          path: output/RoomFit-5.2.apk
+          name: RoomFit-5.3-APK
+          path: output/RoomFit-5.3.apk
           if-no-files-found: error
