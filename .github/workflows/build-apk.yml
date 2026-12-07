@@ -1,4 +1,4 @@
-name: Build RoomFit 5.1 APK
+name: Build RoomFit 5.2 APK
 on:
   workflow_dispatch:
   push:
@@ -28,15 +28,47 @@ jobs:
         run: unzip -q 'RoomFit-5.0-AR-Studio-Android-Source (2).zip'
       - name: Apply RoomFit 5.1 UI update
         run: python3 scripts/patch_roomfit51.py RoomFit-5.0-AR-Studio
+      - name: Apply stable AR update
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          root=Path('RoomFit-5.0-AR-Studio')
+          ar=root/'app/src/main/assets/web/ar'
+          # Preserve the original, proven WebXR page as the fallback.
+          original=ar/'index.html'
+          fallback=ar/'fallback.html'
+          fallback.write_bytes(original.read_bytes())
+          stable=Path('scripts/stable_ar52.html').read_text()
+          stable=stable.replace("href=\"index.html\"","href=\"fallback.html\"").replace("'index.html#item='","'fallback.html#item='")
+          original.write_text(stable)
+          java=root/'app/src/main/java/kr/ac/roomfit/app/MainActivity.java'
+          s=java.read_text()
+          assert '!f.equals("index.html")&&!f.equals("catalog.json")' in s
+          java.write_text(s.replace('!f.equals("index.html")&&!f.equals("catalog.json")','!f.equals("index.html")&&!f.equals("fallback.html")&&!f.equals("catalog.json")'))
+          g=root/'app/build.gradle'
+          s=g.read_text()
+          assert "versionCode 510; versionName '5.1'" in s
+          g.write_text(s.replace("versionCode 510; versionName '5.1'","versionCode 520; versionName '5.2'"))
+          ui=root/'app/src/main/assets/web/index.html'
+          s=ui.read_text().replace('RoomFit 5.1 AR Studio','RoomFit 5.2 AR Studio').replace('AR STUDIO · 5.1','AR STUDIO · 5.2')
+          ui.write_text(s)
+          PY
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          s=Path('RoomFit-5.0-AR-Studio/app/src/main/assets/web/ar/index.html').read_text()
+          Path('/tmp/roomfit-ar.mjs').write_text(re.search(r'<script type="module">([\s\S]*?)</script>',s).group(1))
+          PY
+          node --check /tmp/roomfit-ar.mjs
       - name: Build debug APK
         working-directory: RoomFit-5.0-AR-Studio
         run: bash ./gradlew --no-daemon :app:assembleDebug
       - name: Prepare APK
         run: |
           mkdir -p output
-          cp RoomFit-5.0-AR-Studio/app/build/outputs/apk/debug/app-debug.apk output/RoomFit-5.1.apk
+          cp RoomFit-5.0-AR-Studio/app/build/outputs/apk/debug/app-debug.apk output/RoomFit-5.2.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: RoomFit-5.1-APK
-          path: output/RoomFit-5.1.apk
+          name: RoomFit-5.2-APK
+          path: output/RoomFit-5.2.apk
           if-no-files-found: error
